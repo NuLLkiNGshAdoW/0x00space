@@ -9,20 +9,23 @@ import os
 import time
 import uuid
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from redis.exceptions import RedisError
 from sqlalchemy import inspect, text
 from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import get_settings, validate_production_security
 from app.database import Base, engine, is_sqlite
 from app.routers import youtube, applications, resources, backgrounds, auth, events, game, audit
 from app.services import background_storage
 from app.services.client_ip import get_client_ip
-from app.services.monitoring import capture_exception, configure_monitoring
+from app.services.monitoring import capture_exception, configure_monitoring, request_metrics
 from app.services.rate_limit import RedisRateLimiter, create_rate_limiter
 
 settings = get_settings()
@@ -52,15 +55,6 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# --- CORS: разрешаем обращения с фронтенда (React/Vite) ---
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type"],
-)
-
 # --- Роутеры ---
 app.include_router(youtube.router, prefix=settings.API_PREFIX)
 app.include_router(applications.router, prefix=settings.API_PREFIX)
@@ -74,8 +68,38 @@ backgrounds.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/media/backgrounds", StaticFiles(directory=str(backgrounds.UPLOAD_DIR)), name="background-media")
 
 
+def _build_error_payload(request: Request, status_code: int, detail, *, code: str | None = None):
+    request_id = getattr(request.state, "request_id", None) or uuid.uuid4().hex
+    if not getattr(request.state, "request_id", None):
+        request.state.request_id = request_id
+    return {
+        "detail": detail,
+        "error_code": code or f"http_{status_code}",
+        "request_id": request_id,
+    }
+
+
+@app.exception_handler(StarletteHTTPException)
+async def starlette_http_exception_handler(request: Request, exc: StarletteHTTPException):
+    payload = _build_error_payload(request, exc.status_code, exc.detail, code=f"http_{exc.status_code}")
+    return JSONResponse(status_code=exc.status_code, content=payload, headers={"X-Request-ID": payload["request_id"]})
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    payload = _build_error_payload(request, exc.status_code, exc.detail, code=f"http_{exc.status_code}")
+    return JSONResponse(status_code=exc.status_code, content=payload, headers={"X-Request-ID": payload["request_id"]})
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    payload = _build_error_payload(request, 422, jsonable_encoder(exc.errors()), code="validation_error")
+    return JSONResponse(status_code=422, content=payload, headers={"X-Request-ID": payload["request_id"]})
+
+
 @app.middleware("http")
 async def request_logging(request: Request, call_next):
+    request.state.request_id = getattr(request.state, "request_id", None) or uuid.uuid4().hex
     api_root = settings.API_PREFIX.rstrip("/")
     is_api_request = request.url.path == api_root or request.url.path.startswith(f"{api_root}/")
     is_health_check = request.url.path == f"{api_root}/health"
@@ -86,13 +110,14 @@ async def request_logging(request: Request, call_next):
             capture_exception(exc, source="rate_limit")
             return JSONResponse(
                 status_code=503,
-                content={"detail": "Ограничитель запросов временно недоступен."},
+                content=_build_error_payload(request, 503, "Ограничитель запросов временно недоступен.", code="rate_limit_unavailable"),
+                headers={"X-Request-ID": request.state.request_id},
             )
         if retry_after is not None:
             return JSONResponse(
                 status_code=429,
-                content={"detail": "Слишком много запросов. Попробуйте позже."},
-                headers={"Retry-After": str(retry_after)},
+                content=_build_error_payload(request, 429, "Слишком много запросов. Попробуйте позже.", code="rate_limit_exceeded"),
+                headers={"Retry-After": str(retry_after), "X-Request-ID": request.state.request_id},
             )
 
     started = time.perf_counter()
@@ -103,6 +128,10 @@ async def request_logging(request: Request, call_next):
         raise
     elapsed_ms = (time.perf_counter() - started) * 1000
     logger.info("%s %s %s %.1fms", request.method, request.url.path, response.status_code, elapsed_ms)
+    if request.url.path != f"{settings.API_PREFIX}/metrics":
+        route_path = getattr(request.scope.get("route"), "path", "unmatched")
+        request_metrics.record(request.method, route_path, response.status_code, elapsed_ms)
+    response.headers.setdefault("X-Request-ID", request.state.request_id)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
@@ -110,6 +139,16 @@ async def request_logging(request: Request, call_next):
         # Uploaded files use an immutable random UUID name.
         response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
     return response
+
+
+# Keep CORS outside request middleware so rate-limit errors include CORS headers.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type"],
+)
 
 
 @app.get(f"{settings.API_PREFIX}/health", tags=["health"])
@@ -141,6 +180,12 @@ def health_check():
         },
         "youtube_configured": youtube_configured,
     }
+
+
+@app.get(f"{settings.API_PREFIX}/metrics", tags=["monitoring"])
+def metrics():
+    """Prometheus-compatible request counters for lightweight service monitoring."""
+    return Response(content=request_metrics.render(), media_type="text/plain; version=0.7.2; charset=utf-8")
 
 
 def _check_database_schema(database_engine=engine):

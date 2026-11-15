@@ -1,11 +1,38 @@
-"""Privacy-conscious error reporting for local and production use."""
+"""Privacy-conscious error reporting and lightweight request metrics."""
 import logging
+import re
+from collections import defaultdict
 
 import sentry_sdk
 from sentry_sdk.integrations.fastapi import FastApiIntegration
 
 logger = logging.getLogger("uvicorn.error")
 _sentry_enabled = False
+
+
+class RequestMetrics:
+    """In-memory Prometheus-compatible counters for HTTP requests."""
+
+    def __init__(self):
+        self._requests = defaultdict(int)
+
+    def record(self, method: str, path: str, status_code: int, duration_ms: float) -> None:
+        method = (method or "GET").upper()
+        self._requests[(method, _sanitize_metric_label(path), str(status_code))] += 1
+
+    def render(self) -> str:
+        lines = [
+            "# HELP http_requests_total Total HTTP requests handled by the API.",
+            "# TYPE http_requests_total counter",
+        ]
+        for (method, path, status_code), count in sorted(self._requests.items()):
+            lines.append(
+                f'http_requests_total{{method="{method}",path="{path}",status="{status_code}"}} {count}'
+            )
+        return "\n".join(lines) + "\n"
+
+
+request_metrics = RequestMetrics()
 
 
 def configure_monitoring(dsn: str, environment: str, release: str = "") -> None:
@@ -62,3 +89,13 @@ def _safe_source(source: str) -> str:
     if source.isascii() and source.replace("_", "").replace("-", "").isalnum() and len(source) <= 48:
         return source
     return "http_request"
+
+
+def _sanitize_metric_label(path: str) -> str:
+    value = (path or "/").split("?", 1)[0]
+    value = value.replace("\\", "/")
+    value = value.replace('"', '\\"')
+    value = re.sub(r"\s+", " ", value)
+    if len(value) > 128:
+        value = value[:125] + "..."
+    return value or "/"

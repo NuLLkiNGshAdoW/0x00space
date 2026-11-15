@@ -7,10 +7,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   frontend:
     name: Frontend checks
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       PRETTIER_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       PRETTIER_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -40,6 +45,7 @@ jobs:
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       redis:
         image: redis:7-alpine
@@ -69,6 +75,7 @@ jobs:
   postgres-integration:
     name: PostgreSQL migration integration
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16

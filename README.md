@@ -49,6 +49,7 @@ Backend — FastAPI, Frontend — React (Vite) + Tailwind CSS.
 | GET   | `/api/seeds`             | Сиды миров, pagination и фильтр по `video_id`                           |
 | GET   | `/api/events`             | Ивенты, фильтры `game`/`status`, pagination `page`/`limit`             |
 | GET   | `/api/health`            | Healthcheck                                                            |
+| GET   | `/api/metrics`           | Prometheus-совместимые счётчики HTTP-запросов                          |
 
 Swagger UI: `http://localhost:8000/docs`.
 
