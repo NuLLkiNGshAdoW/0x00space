@@ -92,6 +92,8 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql+psycopg2://app:app@localhost:5432/app
+      # This job validates migrations, not production security settings.
+      DEBUG: "true"
     defaults:
       run:
         working-directory: server
