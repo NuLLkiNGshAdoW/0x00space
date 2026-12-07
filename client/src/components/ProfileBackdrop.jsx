@@ -17,6 +17,7 @@ export default function ProfileBackdrop() {
   const [background, setBackground] = useState(null);
   const [customFailed, setCustomFailed] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [animationReady, setAnimationReady] = useState(false);
   const [useMp4Fallback, setUseMp4Fallback] = useState(false);
   const localVideoRef = useRef(null);
   const customVideoRef = useRef(null);
@@ -29,6 +30,11 @@ export default function ProfileBackdrop() {
   const [animationEnabled] = useBackgroundAnimation();
   const [localVideoFailed, setLocalVideoFailed] = useState(false);
   const { data } = useQuery(BACKGROUNDS_QUERY_OPTIONS);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAnimationReady(true), 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -69,7 +75,11 @@ export default function ProfileBackdrop() {
   const activeBackground = background ?? data?.active;
   const hasDatabaseBackground = Boolean(activeBackground?.url);
   const localVideoActive =
-    !hasDatabaseBackground && animationEnabled && !reducedMotion && !localVideoFailed;
+    animationReady &&
+    !hasDatabaseBackground &&
+    animationEnabled &&
+    !reducedMotion &&
+    !localVideoFailed;
   const url = activeBackground?.url
     ? /^https?:\/\//i.test(activeBackground.url)
       ? activeBackground.url
@@ -91,7 +101,11 @@ export default function ProfileBackdrop() {
       : LOCAL_DESKTOP_VIDEO;
   const localVideoSrc = useMp4Fallback ? localVideoSources.mp4 : localVideoSources.webm;
   const showDatabaseVideo =
-    activeBackground?.type === "video" && animationEnabled && !reducedMotion && !customFailed;
+    animationReady &&
+    activeBackground?.type === "video" &&
+    animationEnabled &&
+    !reducedMotion &&
+    !customFailed;
   const showDatabaseImage = activeBackground?.type === "image" && !customFailed;
 
   useEffect(() => {

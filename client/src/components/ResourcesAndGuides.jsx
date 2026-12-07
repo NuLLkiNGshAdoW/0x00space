@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ChevronDown, PackageOpen, Search, X } from "lucide-react";
 import { getResources, getResourceFilters, getSeeds, ApiError } from "../services/api.js";
@@ -34,6 +34,10 @@ const RESOURCE_TYPE_KEYS = new Set(RESOURCE_TYPES.map(({ key }) => key));
 
 export default function ResourcesAndGuides() {
   const [params, setParams] = useSearchParams();
+  const searchParamsRef = useRef(params);
+  useEffect(() => {
+    searchParamsRef.current = new URLSearchParams(params);
+  }, [params]);
   const activeView = VIEW_KEYS.has(params.get("resource_view"))
     ? params.get("resource_view")
     : "resources";
@@ -55,17 +59,13 @@ export default function ResourcesAndGuides() {
   });
   const patchParams = useCallback(
     (changes) => {
-      setParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          Object.entries(changes).forEach(([key, value]) => {
-            if (value === "" || value == null) next.delete(key);
-            else next.set(key, String(value));
-          });
-          return next;
-        },
-        { replace: true },
-      );
+      const next = new URLSearchParams(searchParamsRef.current);
+      Object.entries(changes).forEach(([key, value]) => {
+        if (value === "" || value == null) next.delete(key);
+        else next.set(key, String(value));
+      });
+      searchParamsRef.current = next;
+      setParams(next, { replace: true });
     },
     [setParams],
   );

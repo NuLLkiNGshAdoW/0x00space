@@ -3,6 +3,8 @@ import { pathToFileURL } from "node:url";
 
 const DEFAULT_API_BASE_URL = "https://zerox00space-api.onrender.com/api";
 const REQUEST_TIMEOUT_MS = 15_000;
+const HEALTH_MAX_ATTEMPTS = 4;
+const HEALTH_RETRY_DELAYS_MS = [2_000, 4_000, 8_000];
 const PAGE_SIZE = 50;
 const MAX_PAGES = 200;
 const LINK_CONCURRENCY = 5;
@@ -11,20 +13,15 @@ export async function checkApi({
   apiBaseUrl = process.env.API_BASE_URL || DEFAULT_API_BASE_URL,
   fetchImpl = fetch,
   log = console.log,
+  sleep = (milliseconds) =>
+    new Promise((resolve) => setTimeout(resolve, milliseconds)),
 } = {}) {
   const baseUrl = apiBaseUrl.replace(/\/+$/, "");
   const issues = [];
   let health;
 
   try {
-    const response = await fetchImpl(`${baseUrl}/health`, {
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-    health = await response.json();
-    if (!response.ok || health?.status !== "ok") {
-      issues.push(`API health is ${health?.status || `HTTP ${response.status}`}`);
-    }
+    health = await fetchHealth(baseUrl, fetchImpl, log, sleep);
   } catch (error) {
     issues.push(`API health request failed: ${error.message}`);
   }
@@ -50,7 +47,9 @@ export async function checkApi({
   for (const resource of resources) {
     const value = resource?.download_url;
     if (typeof value !== "string" || !isHttpUrl(value)) {
-      issues.push(`${resource?.title || resource?.id || "Untitled resource"}: invalid download URL`);
+      issues.push(
+        `${resource?.title || resource?.id || "Untitled resource"}: invalid download URL`,
+      );
       continue;
     }
     uniqueLinks.set(value, resource?.title || resource?.id || value);
@@ -72,9 +71,40 @@ export async function checkApi({
   await Promise.all(workers);
 
   for (const issue of issues) log(`FAIL ${issue}`);
-  if (!issues.length) log(`PASS ${resources.length} materials, ${links.length} unique download links`);
+  if (!issues.length)
+    log(
+      `PASS ${resources.length} materials, ${links.length} unique download links`,
+    );
   await writeSummary({ health, checked: links.length, issues });
   return { health, checked: links.length, issues };
+}
+
+async function fetchHealth(baseUrl, fetchImpl, log, sleep) {
+  let lastError;
+  for (let attempt = 1; attempt <= HEALTH_MAX_ATTEMPTS; attempt += 1) {
+    try {
+      const response = await fetchImpl(`${baseUrl}/health`, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      const health = await response.json();
+      if (response.ok && health?.status === "ok") return health;
+      lastError = new Error(
+        `API health is ${health?.status || `HTTP ${response.status}`}`,
+      );
+    } catch (error) {
+      lastError = error;
+    }
+
+    if (attempt < HEALTH_MAX_ATTEMPTS) {
+      const delay = HEALTH_RETRY_DELAYS_MS[attempt - 1];
+      log(
+        `WARN API health attempt ${attempt}/${HEALTH_MAX_ATTEMPTS} failed: ${lastError.message}; retrying in ${delay / 1000}s`,
+      );
+      await sleep(delay);
+    }
+  }
+  throw lastError;
 }
 
 async function fetchResources(baseUrl, fetchImpl) {
@@ -90,7 +120,8 @@ async function fetchResources(baseUrl, fetchImpl) {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     if (Array.isArray(payload)) return payload;
-    if (!Array.isArray(payload?.items)) throw new Error("Invalid resource catalog response");
+    if (!Array.isArray(payload?.items))
+      throw new Error("Invalid resource catalog response");
     resources.push(...payload.items);
     if (!payload.has_next) return resources;
   }
@@ -151,7 +182,10 @@ async function writeSummary({ health, checked, issues }) {
   await appendFile(summaryPath, `${lines.join("\n")}\n`, "utf8");
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
+) {
   checkApi()
     .then(({ issues }) => {
       if (issues.length) process.exitCode = 1;

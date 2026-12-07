@@ -6,7 +6,7 @@ module.exports = {
     collect: {
       url: ["http://127.0.0.1:4174/", "http://127.0.0.1:4174/videos"],
       startServerCommand: "npm run preview -- --host 127.0.0.1 --port 4174",
-      numberOfRuns: 1,
+      numberOfRuns: 3,
       chromePath: process.env.CHROME_PATH || chromium.executablePath(),
       settings: { chromeFlags: "--no-sandbox" },
     },
