@@ -2,10 +2,19 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-<<<<<<< HEAD
   "cleanUrls": true,
   "rewrites": [
     { "source": "/api/:path*", "destination": "https://zerox00space-api.onrender.com/api/:path*" },
+    { "source": "/videos/:videoId", "destination": "/videos/:videoId/index.html" },
+    { "source": "/videos", "destination": "/videos/index.html" },
+    { "source": "/materials", "destination": "/materials/index.html" },
+    { "source": "/events", "destination": "/events/index.html" },
+    { "source": "/guides", "destination": "/guides/index.html" },
+    { "source": "/seeds", "destination": "/seeds/index.html" },
+    { "source": "/about", "destination": "/about/index.html" },
+    { "source": "/faq", "destination": "/faq/index.html" },
+    { "source": "/contacts", "destination": "/contacts/index.html" },
+    { "source": "/privacy", "destination": "/privacy/index.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
@@ -49,19 +58,5 @@
       "source": "/profile-background.svg",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     }
-=======
-  "rewrites": [
-    { "source": "/videos", "destination": "/videos/index.html" },
-    { "source": "/videos/:videoId", "destination": "/videos/:videoId/index.html" },
-    { "source": "/materials", "destination": "/materials/index.html" },
-    { "source": "/events", "destination": "/events/index.html" },
-    { "source": "/guides", "destination": "/guides/index.html" },
-    { "source": "/seeds", "destination": "/seeds/index.html" },
-    { "source": "/about", "destination": "/about/index.html" },
-    { "source": "/faq", "destination": "/faq/index.html" },
-    { "source": "/contacts", "destination": "/contacts/index.html" },
-    { "source": "/privacy", "destination": "/privacy/index.html" },
-    { "source": "/((?!api(?:/|$)).*)", "destination": "/index.html" }
->>>>>>> 145891d (Update project)
   ]
 }

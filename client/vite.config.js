@@ -1,7 +1,10 @@
-<<<<<<< HEAD
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import process from "node:process";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 
+const clientDir = path.dirname(fileURLToPath(import.meta.url));
 const VERIFICATION_META = {
   VITE_GOOGLE_SITE_VERIFICATION: "google-site-verification",
   VITE_YANDEX_VERIFICATION: "yandex-verification",
@@ -38,36 +41,21 @@ export default defineConfig(({ mode }) => {
     define: {
       "import.meta.env.VITE_SENTRY_RELEASE": JSON.stringify(sentryRelease),
     },
+    resolve: {
+      alias: [
+        {
+          find: /^react-router-dom$/,
+          replacement: path.join(
+            clientDir,
+            "node_modules/react-router/dist",
+            mode === "production" ? "production" : "development",
+            "index.mjs",
+          ),
+        },
+      ],
+    },
     server: {
       port: 5173,
     },
   };
 });
-=======
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
-
-const clientDir = path.dirname(fileURLToPath(import.meta.url));
-
-export default defineConfig(({ mode }) => ({
-  plugins: [react()],
-  resolve: {
-    alias: [
-      {
-        find: /^react-router-dom$/,
-        replacement: path.join(
-          clientDir,
-          "node_modules/react-router/dist",
-          mode === "production" ? "production" : "development",
-          "index.mjs",
-        ),
-      },
-    ],
-  },
-  server: {
-    port: 5173,
-  },
-}));
->>>>>>> 145891d (Update project)

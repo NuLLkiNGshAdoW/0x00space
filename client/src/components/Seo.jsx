@@ -1,10 +1,6 @@
-<<<<<<< HEAD
-import { useEffect } from "react";
-import { SITE_NAME, SITE_URL } from "../lib/seo.js";
-=======
 import { useContext, useEffect } from "react";
+import { SITE_NAME, SITE_URL } from "../lib/seo.js";
 import { SeoContext } from "./SeoContext.js";
->>>>>>> 145891d (Update project)
 
 const DEFAULT_IMAGE = `${SITE_URL}/brand-logo-transparent.png`;
 
