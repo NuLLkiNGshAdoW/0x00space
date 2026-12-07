@@ -1,5 +1,10 @@
+<<<<<<< HEAD
 import { useEffect } from "react";
 import { SITE_NAME, SITE_URL } from "../lib/seo.js";
+=======
+import { useContext, useEffect } from "react";
+import { SeoContext } from "./SeoContext.js";
+>>>>>>> 145891d (Update project)
 
 const DEFAULT_IMAGE = `${SITE_URL}/brand-logo-transparent.png`;
 
@@ -12,6 +17,11 @@ export default function Seo({
   structuredData,
   noindex = false,
 }) {
+  const seoState = useContext(SeoContext);
+  if (seoState) {
+    seoState.current = { title, description, path, image, type, structuredData, noindex };
+  }
+
   useEffect(() => {
     const canonical = new URL(path, `${SITE_URL}/`).href;
     document.title = title;

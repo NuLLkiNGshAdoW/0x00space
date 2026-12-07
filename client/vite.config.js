@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -42,3 +43,31 @@ export default defineConfig(({ mode }) => {
     },
   };
 });
+=======
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+const clientDir = path.dirname(fileURLToPath(import.meta.url));
+
+export default defineConfig(({ mode }) => ({
+  plugins: [react()],
+  resolve: {
+    alias: [
+      {
+        find: /^react-router-dom$/,
+        replacement: path.join(
+          clientDir,
+          "node_modules/react-router/dist",
+          mode === "production" ? "production" : "development",
+          "index.mjs",
+        ),
+      },
+    ],
+  },
+  server: {
+    port: 5173,
+  },
+}));
+>>>>>>> 145891d (Update project)

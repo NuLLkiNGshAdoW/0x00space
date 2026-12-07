@@ -30,6 +30,14 @@ const loadAboutAndFaq = () => import("./components/AboutAndFaq.jsx");
 export default function App() {
   return (
     <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
+  );
+}
+
+export function AppRoutes() {
+  return (
+    <>
       <ScrollManager />
       <OfflineNotice />
       <a
@@ -107,7 +115,7 @@ export default function App() {
           />
         </Routes>
       </Suspense>
-    </BrowserRouter>
+    </>
   );
 }
 

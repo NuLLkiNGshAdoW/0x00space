@@ -5,9 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+<<<<<<< HEAD
     "build": "vite build",
     "check:bundle": "node scripts/check-bundle-size.mjs",
     "postbuild": "node scripts/generate-sitemap.mjs",
+=======
+    "build": "vite build && node scripts/prerender.mjs",
+>>>>>>> 145891d (Update project)
     "preview": "vite preview",
     "seo:indexnow": "node scripts/indexnow.mjs",
     "lint": "eslint .",
