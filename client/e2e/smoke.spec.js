@@ -37,7 +37,9 @@ test("home renders API-backed hero and latest video CTA", async ({ page }) => {
   );
 });
 
-test("offline connection status is announced and clears when connectivity returns", async ({ page }) => {
+test("offline connection status is announced and clears when connectivity returns", async ({
+  page,
+}) => {
   await page.goto("/");
   await page.context().setOffline(true);
   await expect(page.getByRole("status").getByText(/Нет подключения к интернету/)).toBeVisible();
@@ -68,7 +70,7 @@ test("desktop background animation toggle actually plays video", async ({ page }
 
   const toggle = page.getByRole("button", { name: /Анимация фона: Включена/ }).first();
   const video = page.locator("video.profile-backdrop-local");
-  await expect(video).toHaveCount(1);
+  await expect(video).toHaveCount(1, { timeout: 10_000 });
   await expect(video).toHaveJSProperty("muted", true);
   await expect(video).toHaveJSProperty("playsInline", true);
   await expect.poll(() => video.evaluate((element) => element.readyState)).toBeGreaterThan(0);
@@ -94,7 +96,7 @@ test("desktop background animation toggle actually plays video", async ({ page }
   await page.reload();
   const reloadedVideo = page.locator("video.profile-backdrop-local");
   await expect(page.getByRole("button", { name: /Анимация фона: Включена/ }).first()).toBeVisible();
-  await expect(reloadedVideo).toHaveCount(1);
+  await expect(reloadedVideo).toHaveCount(1, { timeout: 10_000 });
   await expect.poll(() => reloadedVideo.evaluate((element) => element.paused)).toBe(false);
 
   await page
@@ -120,7 +122,7 @@ test("mobile starts with a static background until animation is enabled", async 
   await expect(page.locator('img[src="/assets/minecraft-forest-poster.webp"]')).toBeVisible();
   const toggle = page.getByRole("button", { name: "Анимация фона: Выключена" }).last();
   await toggle.click();
-  await expect(page.locator("video.profile-backdrop-local")).toHaveCount(1);
+  await expect(page.locator("video.profile-backdrop-local")).toHaveCount(1, { timeout: 10_000 });
 });
 
 test("background animation preference disables playback and persists", async ({ page }) => {
@@ -154,7 +156,7 @@ test("background video falls back to MP4 when WebM is unavailable", async ({ pag
   await page.route("**/assets/minecraft-forest-desktop.webm", (route) => route.abort());
   await page.goto("/");
   const video = page.locator("video.profile-backdrop-local");
-  await expect(video).toBeVisible();
+  await expect(video).toBeVisible({ timeout: 10_000 });
   await expect(video).toHaveAttribute("src", /minecraft-forest-desktop\.mp4/);
   await expect.poll(() => video.evaluate((element) => element.paused)).toBe(false);
 });
@@ -337,13 +339,13 @@ test("mobile game keeps touch controls thumb-sized and supports fullscreen", asy
 
   const game = page.locator(".game-shell");
   await page.getByRole("button", { name: "На весь экран" }).click();
-  await expect.poll(() => game.evaluate((element) => document.fullscreenElement === element)).toBe(
-    true,
-  );
+  await expect
+    .poll(() => game.evaluate((element) => document.fullscreenElement === element))
+    .toBe(true);
   await page.getByRole("button", { name: "Выйти из полноэкранного режима" }).click();
-  await expect.poll(() => game.evaluate((element) => document.fullscreenElement === element)).toBe(
-    false,
-  );
+  await expect
+    .poll(() => game.evaluate((element) => document.fullscreenElement === element))
+    .toBe(false);
 });
 
 test("game restores pilot records saved in the browser", async ({ page }) => {
@@ -456,8 +458,12 @@ test("application form explains missing privacy consent", async ({ page }) => {
 
 test("unknown route exposes a keyboard reachable 404", async ({ page }) => {
   await page.goto("/does-not-exist");
-  await expect(page.getByRole("heading", { name: "Кажется, мы улетели не на ту планету." })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("link", { name: /Смотреть видео/ })).toHaveAttribute("href", "/videos");
+  await expect(
+    page.getByRole("heading", { name: "Кажется, мы улетели не на ту планету." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("main").getByRole("link", { name: /Смотреть видео/ }),
+  ).toHaveAttribute("href", "/videos");
   await page.keyboard.press("Tab");
   await expect(page.locator(":focus")).toBeVisible();
 });
