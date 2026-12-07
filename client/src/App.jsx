@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { lazy, Suspense, useEffect } from "react";
+import { Analytics } from "@vercel/analytics/react";
 import Navbar from "./components/Navbar.jsx";
 import HeroSection from "./components/HeroSection.jsx";
 import ApplicationForm from "./components/ApplicationForm.jsx";
@@ -107,6 +108,7 @@ export default function App() {
           />
         </Routes>
       </Suspense>
+      <Analytics />
     </BrowserRouter>
   );
 }
