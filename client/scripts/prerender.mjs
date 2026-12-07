@@ -85,6 +85,9 @@ try {
     if (!seoState.current) {
       throw new Error(`SEO metadata was not rendered for route ${route}`);
     }
+    if (markup.includes("Нет подключения к интернету.")) {
+      throw new Error(`Offline notice was rendered while prerendering ${route}`);
+    }
 
     const html = injectPage(template, markup, seoState.current);
     if (route === "/") {

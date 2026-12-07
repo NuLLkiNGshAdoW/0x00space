@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { WifiOff } from "lucide-react";
 
 export default function OfflineNotice() {
-  const [offline, setOffline] = useState(() => !navigator.onLine);
+  const [offline, setOffline] = useState(false);
 
   useEffect(() => {
-    const updateConnection = () => setOffline(!navigator.onLine);
+    const updateConnection = () => setOffline(!window.navigator.onLine);
+    updateConnection();
     window.addEventListener("online", updateConnection);
     window.addEventListener("offline", updateConnection);
     return () => {
